@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserDAO.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">BRIOLAB - Sistema de Gestión Clínica</a> &gt; <a href="index.source.html" class="el_package">com.briolab.dao</a> &gt; <span class="el_source">UserDAO.java</span></div><h1>UserDAO.java</h1><pre class="source lang-java linenums">package com.briolab.dao;
+
+import com.briolab.config.DatabaseConnection;
+import com.briolab.model.User;
+import com.briolab.util.PasswordUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.sql.*;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * DAO (Data Access Object) para la tabla 'users'.
+ * Maneja todas las operaciones de base de datos relacionadas con usuarios.
+ */
+public class UserDAO {
+<span class="nc" id="L17">    private static final Logger logger = LoggerFactory.getLogger(UserDAO.class);</span>
+    private final DatabaseConnection dbConnection;
+
+<span class="nc" id="L20">    public UserDAO() {</span>
+<span class="nc" id="L21">        this.dbConnection = DatabaseConnection.getInstance();</span>
+<span class="nc" id="L22">    }</span>
+
+    /**
+     * Inserta un nuevo usuario en la base de datos.
+     * @param user Usuario a insertar
+     * @return ID del usuario creado, o -1 si falla
+     */
+    public int addUser(User user) {
+<span class="nc" id="L30">        String sql = &quot;INSERT INTO users (username, password, email, role, is_active) VALUES (?, ?, ?, ?, ?)&quot;;</span>
+        
+<span class="nc" id="L32">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {</span>
+<span class="nc" id="L33">            stmt.setString(1, user.getUsername());</span>
+<span class="nc" id="L34">            stmt.setString(2, PasswordUtil.hashPassword(user.getPassword())); // Encriptar contraseña</span>
+<span class="nc" id="L35">            stmt.setString(3, user.getEmail());</span>
+<span class="nc" id="L36">            stmt.setString(4, user.getRole().name());</span>
+<span class="nc" id="L37">            stmt.setBoolean(5, user.isActive());</span>
+            
+<span class="nc" id="L39">            int rowsAffected = stmt.executeUpdate();</span>
+<span class="nc bnc" id="L40" title="All 2 branches missed.">            if (rowsAffected &gt; 0) {</span>
+<span class="nc" id="L41">                ResultSet generatedKeys = stmt.getGeneratedKeys();</span>
+<span class="nc bnc" id="L42" title="All 2 branches missed.">                if (generatedKeys.next()) {</span>
+<span class="nc" id="L43">                    int userId = generatedKeys.getInt(1);</span>
+<span class="nc" id="L44">                    logger.info(&quot;Usuario '{}' creado exitosamente con ID: {}&quot;, user.getUsername(), userId);</span>
+<span class="nc" id="L45">                    return userId;</span>
+                }
+            }
+<span class="nc bnc" id="L48" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L49">            logger.error(&quot;Error al insertar usuario: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L50">        }</span>
+<span class="nc" id="L51">        return -1;</span>
+    }
+
+    /**
+     * Obtiene un usuario por su ID.
+     * @param id ID del usuario
+     * @return Usuario encontrado, o null si no existe
+     */
+    public User getUserById(int id) {
+<span class="nc" id="L60">        String sql = &quot;SELECT id, username, email, role, is_active, created_at, updated_at FROM users WHERE id = ?&quot;;</span>
+        
+<span class="nc" id="L62">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L63">            stmt.setInt(1, id);</span>
+<span class="nc" id="L64">            ResultSet rs = stmt.executeQuery();</span>
+            
+<span class="nc bnc" id="L66" title="All 2 branches missed.">            if (rs.next()) {</span>
+<span class="nc" id="L67">                return mapResultSetToUser(rs);</span>
+            }
+<span class="nc bnc" id="L69" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L70">            logger.error(&quot;Error al obtener usuario por ID: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L71">        }</span>
+<span class="nc" id="L72">        return null;</span>
+    }
+
+    /**
+     * Obtiene un usuario por su nombre de usuario.
+     * @param username Nombre de usuario
+     * @return Usuario encontrado, o null si no existe
+     */
+    public User getUserByUsername(String username) {
+<span class="nc" id="L81">        String sql = &quot;SELECT id, username, password, email, role, is_active, created_at, updated_at FROM users WHERE username = ?&quot;;</span>
+        
+<span class="nc" id="L83">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L84">            stmt.setString(1, username);</span>
+<span class="nc" id="L85">            ResultSet rs = stmt.executeQuery();</span>
+            
+<span class="nc bnc" id="L87" title="All 2 branches missed.">            if (rs.next()) {</span>
+<span class="nc" id="L88">                User user = mapResultSetToUser(rs);</span>
+<span class="nc" id="L89">                user.setPassword(rs.getString(&quot;password&quot;)); // Incluir contraseña encriptada para validación</span>
+<span class="nc" id="L90">                return user;</span>
+            }
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L93">            logger.error(&quot;Error al obtener usuario por nombre: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L94">        }</span>
+<span class="nc" id="L95">        return null;</span>
+    }
+
+    /**
+     * Obtiene todos los usuarios del sistema.
+     * @return Lista de usuarios
+     */
+    public List&lt;User&gt; getAllUsers() {
+<span class="nc" id="L103">        String sql = &quot;SELECT id, username, email, role, is_active, created_at, updated_at FROM users WHERE is_active = true&quot;;</span>
+<span class="nc" id="L104">        List&lt;User&gt; users = new ArrayList&lt;&gt;();</span>
+        
+<span class="nc" id="L106">        try (Statement stmt = dbConnection.getConnection().createStatement()) {</span>
+<span class="nc" id="L107">            ResultSet rs = stmt.executeQuery(sql);</span>
+            
+<span class="nc bnc" id="L109" title="All 2 branches missed.">            while (rs.next()) {</span>
+<span class="nc" id="L110">                users.add(mapResultSetToUser(rs));</span>
+            }
+<span class="nc" id="L112">            logger.info(&quot;Se obtuvieron {} usuarios del sistema&quot;, users.size());</span>
+<span class="nc" id="L113">        } catch (SQLException e) {</span>
+<span class="nc" id="L114">            logger.error(&quot;Error al obtener todos los usuarios: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L115">        }</span>
+<span class="nc" id="L116">        return users;</span>
+    }
+
+    /**
+     * Actualiza los datos de un usuario.
+     * @param user Usuario con datos actualizados
+     * @return true si se actualizó, false si falló
+     */
+    public boolean updateUser(User user) {
+<span class="nc" id="L125">        String sql = &quot;UPDATE users SET username = ?, email = ?, role = ?, is_active = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?&quot;;</span>
+        
+<span class="nc" id="L127">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L128">            stmt.setString(1, user.getUsername());</span>
+<span class="nc" id="L129">            stmt.setString(2, user.getEmail());</span>
+<span class="nc" id="L130">            stmt.setString(3, user.getRole().name());</span>
+<span class="nc" id="L131">            stmt.setBoolean(4, user.isActive());</span>
+<span class="nc" id="L132">            stmt.setInt(5, user.getId());</span>
+            
+<span class="nc" id="L134">            int rowsAffected = stmt.executeUpdate();</span>
+<span class="nc bnc" id="L135" title="All 2 branches missed.">            if (rowsAffected &gt; 0) {</span>
+<span class="nc" id="L136">                logger.info(&quot;Usuario '{}' actualizado exitosamente&quot;, user.getUsername());</span>
+<span class="nc" id="L137">                return true;</span>
+            }
+<span class="nc bnc" id="L139" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L140">            logger.error(&quot;Error al actualizar usuario: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L141">        }</span>
+<span class="nc" id="L142">        return false;</span>
+    }
+
+    /**
+     * Actualiza la contraseña de un usuario.
+     * @param userId ID del usuario
+     * @param newPassword Nueva contraseña (será encriptada)
+     * @return true si se actualizó, false si falló
+     */
+    public boolean updatePassword(int userId, String newPassword) {
+<span class="nc" id="L152">        String sql = &quot;UPDATE users SET password = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?&quot;;</span>
+        
+<span class="nc" id="L154">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L155">            stmt.setString(1, PasswordUtil.hashPassword(newPassword));</span>
+<span class="nc" id="L156">            stmt.setInt(2, userId);</span>
+            
+<span class="nc" id="L158">            int rowsAffected = stmt.executeUpdate();</span>
+<span class="nc bnc" id="L159" title="All 2 branches missed.">            if (rowsAffected &gt; 0) {</span>
+<span class="nc" id="L160">                logger.info(&quot;Contraseña del usuario ID {} actualizada&quot;, userId);</span>
+<span class="nc" id="L161">                return true;</span>
+            }
+<span class="nc bnc" id="L163" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L164">            logger.error(&quot;Error al actualizar contraseña: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L165">        }</span>
+<span class="nc" id="L166">        return false;</span>
+    }
+
+    /**
+     * Desactiva un usuario (no lo elimina, solo marca como inactivo).
+     * @param userId ID del usuario
+     * @return true si se desactivó, false si falló
+     */
+    public boolean deactivateUser(int userId) {
+<span class="nc" id="L175">        String sql = &quot;UPDATE users SET is_active = false, updated_at = CURRENT_TIMESTAMP WHERE id = ?&quot;;</span>
+        
+<span class="nc" id="L177">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L178">            stmt.setInt(1, userId);</span>
+            
+<span class="nc" id="L180">            int rowsAffected = stmt.executeUpdate();</span>
+<span class="nc bnc" id="L181" title="All 2 branches missed.">            if (rowsAffected &gt; 0) {</span>
+<span class="nc" id="L182">                logger.info(&quot;Usuario ID {} desactivado&quot;, userId);</span>
+<span class="nc" id="L183">                return true;</span>
+            }
+<span class="nc bnc" id="L185" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L186">            logger.error(&quot;Error al desactivar usuario: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L187">        }</span>
+<span class="nc" id="L188">        return false;</span>
+    }
+
+    /**
+     * Valida las credenciales de un usuario.
+     * @param username Nombre de usuario
+     * @param password Contraseña ingresada
+     * @return Usuario si las credenciales son válidas, null si no
+     */
+    public User authenticate(String username, String password) {
+<span class="nc" id="L198">        User user = getUserByUsername(username);</span>
+        
+<span class="nc bnc" id="L200" title="All 4 branches missed.">        if (user != null &amp;&amp; PasswordUtil.verifyPassword(password, user.getPassword())) {</span>
+<span class="nc" id="L201">            logger.info(&quot;Autenticación exitosa para usuario: {}&quot;, username);</span>
+<span class="nc" id="L202">            return user;</span>
+        }
+        
+<span class="nc" id="L205">        logger.warn(&quot;Intento fallido de autenticación para usuario: {}&quot;, username);</span>
+<span class="nc" id="L206">        return null;</span>
+    }
+
+    /**
+     * Método auxiliar para mapear un ResultSet a un objeto User.
+     */
+    private User mapResultSetToUser(ResultSet rs) throws SQLException {
+<span class="nc" id="L213">        User user = new User();</span>
+<span class="nc" id="L214">        user.setId(rs.getInt(&quot;id&quot;));</span>
+<span class="nc" id="L215">        user.setUsername(rs.getString(&quot;username&quot;));</span>
+<span class="nc" id="L216">        user.setEmail(rs.getString(&quot;email&quot;));</span>
+<span class="nc" id="L217">        user.setRole(User.UserRole.valueOf(rs.getString(&quot;role&quot;)));</span>
+<span class="nc" id="L218">        user.setActive(rs.getBoolean(&quot;is_active&quot;));</span>
+        
+<span class="nc bnc" id="L220" title="All 2 branches missed.">        if (rs.getTimestamp(&quot;created_at&quot;) != null) {</span>
+<span class="nc" id="L221">            user.setCreatedAt(rs.getTimestamp(&quot;created_at&quot;).toLocalDateTime());</span>
+        }
+<span class="nc bnc" id="L223" title="All 2 branches missed.">        if (rs.getTimestamp(&quot;updated_at&quot;) != null) {</span>
+<span class="nc" id="L224">            user.setUpdatedAt(rs.getTimestamp(&quot;updated_at&quot;).toLocalDateTime());</span>
+        }
+        
+<span class="nc" id="L227">        return user;</span>
+    }
+
+    /**
+     * Verifica si un nombre de usuario ya existe en la base de datos.
+     * @param username Nombre a verificar
+     * @return true si existe, false si no
+     */
+    public boolean usernameExists(String username) {
+<span class="nc" id="L236">        String sql = &quot;SELECT COUNT(*) FROM users WHERE username = ?&quot;;</span>
+        
+<span class="nc" id="L238">        try (PreparedStatement stmt = dbConnection.getConnection().prepareStatement(sql)) {</span>
+<span class="nc" id="L239">            stmt.setString(1, username);</span>
+<span class="nc" id="L240">            ResultSet rs = stmt.executeQuery();</span>
+            
+<span class="nc bnc" id="L242" title="All 2 branches missed.">            if (rs.next()) {</span>
+<span class="nc bnc" id="L243" title="All 2 branches missed.">                return rs.getInt(1) &gt; 0;</span>
+            }
+<span class="nc bnc" id="L245" title="All 2 branches missed.">        } catch (SQLException e) {</span>
+<span class="nc" id="L246">            logger.error(&quot;Error al verificar existencia de usuario: {}&quot;, e.getMessage());</span>
+<span class="nc" id="L247">        }</span>
+<span class="nc" id="L248">        return false;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.10.202304240956</span></div></body></html>

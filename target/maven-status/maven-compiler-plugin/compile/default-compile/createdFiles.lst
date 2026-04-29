@@ -1,0 +1,5 @@
+com\briolab\model\User$UserRole.class
+com\briolab\model\User.class
+com\briolab\util\PasswordUtil.class
+com\briolab\config\DatabaseConnection.class
+com\briolab\dao\UserDAO.class
